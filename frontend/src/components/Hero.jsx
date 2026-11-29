@@ -30,7 +30,8 @@ return (
                     className="text-5xl sm:text-6xl lg:text-7xl leading-tight mb-6"
                     style={{ fontFamily: "'Prata', serif" }}
                 >
-                    Latest Arrivals
+                    <span className="block">Latest</span>
+                    <span className="block">Arrivals</span>
                 </h1>
 
                 <button

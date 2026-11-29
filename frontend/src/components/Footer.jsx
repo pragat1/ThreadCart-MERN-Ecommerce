@@ -10,25 +10,41 @@ const Footer = () => {
             <h2 style={{fontSize: '30px'}}>ThreadCart</h2>
             <br />
             <p className='w-full md:w-2/3 text-gray-600'>
-                Lorem ipsum dolor sit amet, consectetur adipisicing elit. Commodi similique unde ab, natus et, earum aut quae, eveniet in voluptate iste. Consequuntur numquam earum veniam assumenda asperiores architecto quod alias?
+                Discover thoughtfully selected fashion essentials at ThreadCart. We bring you quality, comfort, and style for every occasion.
             </p>
         </div>
 
         <div>
             <p className='text-xl font-medium mb-5'>COMPANY</p>
             <ul className='flex flex-col gap-1 text-gray-600'>
-                <li>Home</li>
-                <li>About us</li>
-                <li>Delivery</li>
-                <li>Pravacy policy</li>
+                <li><a href="/about" className="hover:text-gray-900">About Us</a></li>
+                <li><a href="/contact" className="hover:text-gray-900">Contact</a></li>
             </ul>
         </div>
 
         <div>
             <p className='text-xl font-medium mb-5'>GET IN TOUCH</p>
             <ul className='flex flex-col gap-1 text-gray-600'>
-                <li>+91 9876543210</li>
-                <li>manju@gmail.com</li>
+                <li>
+                    <a
+                        href="https://www.linkedin.com/in/pragati06/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-gray-900"
+                    >
+                        LinkedIn
+                    </a>
+                </li>
+                <li>
+                    <a
+                        href="https://github.com/pragat1"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-gray-900"
+                    >
+                        GitHub
+                    </a>
+                </li>
                
             </ul>
         </div>
@@ -37,7 +53,7 @@ const Footer = () => {
 
         <div>
             <hr />
-            <p className='py-5 text-sm text-center'> Copyright 2025@ forever.com-All Right Reserved.</p>
+            <p className='py-5 text-sm text-center'> Copyright 2026@ ThreadCart.com - All Rights Reserved.</p>
         </div>
 
     </div>

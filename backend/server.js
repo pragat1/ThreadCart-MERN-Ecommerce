@@ -15,13 +15,14 @@ dns.setServers(["1.1.1.1", "8.8.8.8"]);
 // App Config
 const app = express()
 const port = process.env.PORT || 4000
-connectDB()
-connectCloudinary()
 
 // middlewares
 app.use(express.json())
 app.use(cors({
     origin: [
+        'http://localhost:5173',
+        'http://localhost:5174',
+        'http://localhost:5175',
         'https://threadcart-mern-ecommerce-1.onrender.com'
     ],
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
@@ -40,4 +41,24 @@ app.get('/',(req,res)=>{
     res.send("API working")
 })
 
-app.listen(port,()=> console.log('Server started on PORT : ', port))
+const startServer = async () => {
+    try {
+        // Connect to MongoDB first
+        await connectDB();
+
+        // Connect to Cloudinary
+        await connectCloudinary();
+
+        // Start Express only after successful connections
+        app.listen(port, () => {
+            console.log(`Server started on PORT: ${port}`);
+        });
+
+    } catch (error) {
+        console.error("Server startup failed:", error.message);
+        process.exit(1);
+    }
+};
+
+startServer();
+

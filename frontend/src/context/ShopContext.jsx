@@ -1,7 +1,45 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+
+const getErrorMessage = (error, fallback) =>
+  error instanceof Error && error.message ? error.message : fallback;
+
+const getBackendBaseUrl = (backendUrl) => {
+  if (typeof backendUrl !== "string" || !backendUrl.trim()) {
+    throw new Error("VITE_BACKEND_URL is not configured");
+  }
+
+  const normalizedUrl = backendUrl.trim().replace(/\/+$/, "");
+  let parsedUrl;
+
+  try {
+    parsedUrl = new URL(normalizedUrl);
+  } catch {
+    throw new Error("VITE_BACKEND_URL must be an absolute URL");
+  }
+
+  if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+    throw new Error("VITE_BACKEND_URL must use HTTP or HTTPS");
+  }
+
+  return normalizedUrl;
+};
+
+const isValidProduct = (product) =>
+  product !== null &&
+  typeof product === "object" &&
+  typeof product._id === "string" &&
+  typeof product.name === "string" &&
+  typeof product.description === "string" &&
+  Number.isFinite(product.price) &&
+  typeof product.category === "string" &&
+  typeof product.subCategory === "string" &&
+  Array.isArray(product.image) &&
+  product.image.every((image) => typeof image === "string") &&
+  Array.isArray(product.sizes) &&
+  product.sizes.every((size) => typeof size === "string");
 
 export const ShopContext = createContext();
 
@@ -14,8 +52,13 @@ export const ShopContextProvider = ({ children }) => {
   const [showSearch, setShowSearch] = useState(false);
   const [cartItems, setCartItems] = useState({});
   const [products, setProducts] = useState([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState(null);
   const [token, setToken] = useState("");
   const navigate = useNavigate();
+
+  const productsEmpty =
+    !productsLoading && !productsError && products.length === 0;
 
   // Add product to cart
   const addToCart = async (itemId, size) => {
@@ -40,8 +83,7 @@ export const ShopContextProvider = ({ children }) => {
         await axios.post(backendUrl + "/api/cart/add", { itemId, size }, { headers: { token } });
         toast.success("Added to cart");
       } catch (error) {
-        console.log(error);
-        toast.error(error.message);
+        toast.error(getErrorMessage(error, "Unable to add product to cart"));
       }
     }
   }
@@ -77,61 +119,93 @@ export const ShopContextProvider = ({ children }) => {
       try {
         await axios.post(backendUrl + "/api/cart/update", { itemId, size, quantity }, { headers: { token } });
       } catch (error) {
-        console.log(error);
-        toast.error(error.message);
+        toast.error(getErrorMessage(error, "Unable to update cart"));
 
       }
     }
   };
 
+
   // Get products data from backend
-  const getProductsData = async () => {
+  const getProductsData = useCallback(async () => {
+    setProductsLoading(true);
+    setProductsError(null);
+
     try {
-      const response = await axios.get(backendUrl + "/api/product/list");
-      if (response.data.success) {
-        setProducts(response.data.products);
+      const response = await axios.get(
+        `${getBackendBaseUrl(backendUrl)}/api/product/list`
+      );
+      const data = response.data;
+
+      if (
+        data?.success !== true ||
+        !Array.isArray(data.products) ||
+        !data.products.every(isValidProduct)
+      ) {
+        throw new Error("Product service returned an invalid response");
+      }
+
+      setProducts(data.products);
+    } catch (error) {
+      const message = getErrorMessage(
+        error,
+        "Unable to load products from server"
+      );
+      setProductsError(message);
+      toast.error(message);
+    } finally {
+      setProductsLoading(false);
+    }
+  }, [backendUrl]);
+
+
+  // Get user cart data
+  const getUserCart = useCallback(async (token) => {
+    if (!token) return;
+
+    try {
+      const response = await axios.post(
+        `${getBackendBaseUrl(backendUrl)}/api/cart/get`,
+        {},
+        { headers: { token } }
+      );
+      const data = response.data;
+
+      if (!data?.success) {
+        toast.error(data?.message || "Unable to load your cart");
+      } else if (
+        !data.cartData ||
+        typeof data.cartData !== "object" ||
+        Array.isArray(data.cartData)
+      ) {
+        toast.error("Cart service returned an invalid response");
       } else {
-        toast.error(response.data.message);
+        setCartItems(data.cartData);
       }
     } catch (error) {
-      console.log(error);
-      console.error(error.message);
+      toast.error(getErrorMessage(error, "Unable to load your cart"));
     }
-  }
-  
-  
-// Get user cart data
-const getUserCart = async (token) => {
-try {
-  const response = await axios.post(backendUrl + "/api/cart/get", {}, { headers: { token } });
-  if (response.data.success) {
-    setCartItems(response.data.cartData);
-  } else {
-    toast.error(response.data.message);
-  }
-} catch (error) {
-  console.log(error);
-      console.error(error.message);
-  
-}
-}
+  }, [backendUrl]);
 
   useEffect(() => {
     getProductsData();
-  }, [])
+  }, [getProductsData]);
 
   useEffect(() => {
-    if (!token && localStorage.getItem('token')) {
-      setToken(localStorage.getItem('token'));
-      getUserCart(localStorage.getItem('token'));
-    }
+    if (token) return;
 
-  }, []);
+    const storedToken = localStorage.getItem("token");
+    if (storedToken) {
+      setToken(storedToken);
+      getUserCart(storedToken);
+    }
+  }, [token, getUserCart]);
 
   return (
     <ShopContext.Provider
       value={{
-        products, currency, delivery_fee,
+        products, productsLoading, productsError, productsEmpty,
+        currency, delivery_fee,
         search, setSearch, showSearch, setShowSearch,
         cartItems, addToCart, setCartItems,
         getCartItems, getCartAmount,

@@ -15,7 +15,6 @@ import Footer from './components/Footer';
 import SearchBar from './components/SearchBar';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import Verify from './pages/Verify';
 import Profile from './pages/Profile';
 
 const App = () => {
@@ -35,7 +34,6 @@ const App = () => {
         <Route path='/place-Order' element={<PlaceOrder/>} />
         <Route path='/Orders' element={<Order/>} />
         <Route path="/order" element={<Order />} />
-        <Route path="/verify" element={<Verify />} />
         <Route path="/profile" element={<Profile />} />
       </Routes>
       <Footer/>

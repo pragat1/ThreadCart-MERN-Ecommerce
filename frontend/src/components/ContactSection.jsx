@@ -41,12 +41,12 @@ const ContactSection = () => {
             "div",
             null,
             React.createElement("p", { className: "text-gray-600" }, "Tel: (415) 555-0132"),
-            React.createElement("p", { className: "text-gray-600" }, "Email: admin@forever.com")
+            React.createElement("p", { className: "text-gray-600" }, "Email: pragati06official.com")
           ),
           React.createElement(
             "div",
             null,
-            React.createElement("h3", { className: "text-2xl font-bold text-gray-900 mb-4" }, "Careers at Forever"),
+            React.createElement("h3", { className: "text-2xl font-bold text-gray-900 mb-4" }, "Careers at ThreadCart"),
             React.createElement("p", { className: "text-gray-600 mb-6" }, "Learn more about our teams and job openings."),
             // React.createElement(Button, {
             //   className: "bg-primary hover:bg-primary/90 text-white",
