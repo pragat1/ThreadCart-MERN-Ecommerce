@@ -1,10 +1,11 @@
-import React, { useContext, useState } from 'react';
+import { useContext, useState } from 'react';
 import Title from '../components/Title';
 import CartTotal from '../components/CartTotal';
 import { assets } from '../assets/assets';
 import { ShopContext } from '../context/ShopContext';
 import { FaSpinner } from 'react-icons/fa';
 import axios from 'axios';
+import { toast } from 'react-toastify';
 
 const PlaceOrder = () => {
 const [method, setMethod] = useState('cod');
@@ -61,14 +62,23 @@ response,
       if (data.success) {
         setCartItems({});
         navigate('/orders');
+      } else {
+        toast.error(data.message || 'Unable to verify payment');
       }
     } catch (error) {
-      console.error(error);
+      toast.error(error.response?.data?.message || error.message || 'Unable to verify payment');
     }
   }
 };
 
+options.modal = {
+ondismiss: () => toast.info('Payment was cancelled; the order remains pending.')
+};
+
 const razorpay = new window.Razorpay(options);
+razorpay.on('payment.failed', (response) => {
+toast.error(response.error?.description || 'Payment failed');
+});
 razorpay.open();
 
 
@@ -117,6 +127,8 @@ try {
       if (response.data.success) {
         setCartItems({});
         navigate('/orders');
+      } else {
+        toast.error(response.data.message || 'Unable to place order');
       }
       break;
     }
@@ -130,6 +142,8 @@ try {
 
       if (responseRazorpay.data.success && responseRazorpay.data.order) {
         initPay(responseRazorpay.data.order);
+      } else {
+        toast.error(responseRazorpay.data.message || 'Unable to start Razorpay checkout');
       }
       break;
     }
@@ -138,7 +152,7 @@ try {
       break;
   }
 } catch (error) {
-  console.error(error);
+  toast.error(error.response?.data?.message || error.message || 'Unable to place order');
 } finally {
   setLoading(false);
 }

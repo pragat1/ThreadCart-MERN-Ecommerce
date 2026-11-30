@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { backendUrl, currency } from '../App';
 import axios from 'axios';
 import { toast } from 'react-toastify';
+import { Link } from 'react-router-dom';
 
 const List = ({ token }) => {
 
@@ -56,14 +57,20 @@ const List = ({ token }) => {
 
         {/* Product List */}
         {
-          list.map((item, index) => (
-            <div key={index} className='grid grid-cols-[1fr_3fr_1fr] md:grid-cols-[1fr_3fr_1fr_1fr_1fr] items-center gap-3 py-2 px-3 border-b bg-white hover:bg-gray-100 transition-all duration-200 last:border-none'>
+          list.map((item) => (
+            <div key={item._id} className='grid grid-cols-[1fr_3fr_1fr] md:grid-cols-[1fr_3fr_1fr_1fr_1fr] items-center gap-3 py-2 px-3 border-b bg-white hover:bg-gray-100 transition-all duration-200 last:border-none'>
               <img className='w-20 h-20 object-cover rounded-md shadow-sm' src={item.image[0]} alt={item.name} />
               <p className="text-gray-700">{item.name}</p>
               <p className="text-gray-600">{item.category}</p>
               <p className="font-semibold">{currency}{item.price}</p>
 
-              <div className='flex gap-2 justify-center'>
+              <div className='flex flex-wrap gap-2 justify-center'>
+                <Link
+                  to={`/edit/${item._id}`}
+                  className='bg-blue-100 hover:bg-blue-200 text-blue-700 px-3 py-1 rounded-md transition-all duration-200'
+                >
+                  Edit
+                </Link>
                 <button 
                   onClick={() => removeProduct(item._id)} 
                   className='bg-red-100 hover:bg-red-200 text-red-600 px-3 py-1 rounded-md transition-all duration-200'

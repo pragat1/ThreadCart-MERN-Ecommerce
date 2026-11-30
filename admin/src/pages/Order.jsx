@@ -1,15 +1,21 @@
-import React from 'react'
-import { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
 import { backendUrl, currency } from '../App'
 import { toast } from 'react-toastify'
 import { assets } from '../assets/assets'
 
+const normalizeOrderStatus = (status) => ({
+  OrderPlaced: 'Order Placed',
+  Shipping: 'Shipped',
+  'Out for delivery': 'Out for Delivery',
+}[status] || status)
+
+const orderStatuses = ['Order Placed', 'Packing', 'Shipped', 'Out for Delivery', 'Delivered']
 
 const Order = ({ token }) => {
 
   const [orders, setOrders] = useState([])
-  const fetchAllOrders = async () => {
+  const fetchAllOrders = useCallback(async () => {
     if (!token) {
       return null;
 
@@ -26,23 +32,29 @@ const Order = ({ token }) => {
     } catch (error) {
       toast.error(error.message)
     }
-  }
+  }, [token])
 const statusHandler = async (event, orderId) => {
   try {
     const response = await axios.post(backendUrl + "/api/order/status", { orderId, status: event.target.value }, { headers: { token } })
     if (response.data.success) {
-      await fetchAllOrders()
-      
+      if (response.data.invoiceSent === false) {
+        toast.warning(response.data.message)
+      } else {
+        toast.success(response.data.message || 'Order status updated')
+      }
+    } else {
+      toast.error(response.data.message || 'Unable to update order status')
     }
   } catch (error) {
-    console.log(error)
-    toast.success(response.data.message)
+    toast.error(error.response?.data?.message || error.message || 'Unable to update order status')
+  } finally {
+    await fetchAllOrders()
   }
 }
 
   useEffect(() => {
     fetchAllOrders()
-  }, [token])
+  }, [fetchAllOrders])
   return (
     <div className="px-4 py-6 md:px-10 bg-gray-100 min-h-screen">
       <h3 className="text-3xl font-bold mb-8 text-center text-gray-800">Your Orders</h3>
@@ -84,12 +96,13 @@ const statusHandler = async (event, orderId) => {
               <p><span className="font-semibold">Date:</span> {new Date(order.date).toLocaleDateString()}</p>
               <p className="text-lg font-bold text-blue-700">{currency}{order.amount}</p>
   
-              <select onChange={(event)=> statusHandler(event,order._id)} value={order.status} className="w-full rounded-md border border-gray-300 shadow-sm px-3 py-2 focus:ring-2 focus:ring-blue-500">
-                <option value="OrderPlaced">Order Placed</option>
-                <option value="Packing">Packing</option>
-                <option value="Shipping">Shipped</option>
-                <option value="Out for delivery">Out For Delivery</option>
-                <option value="Delivered">Delivered</option>
+              <select onChange={(event)=> statusHandler(event,order._id)} value={normalizeOrderStatus(order.status)} className="w-full rounded-md border border-gray-300 shadow-sm px-3 py-2 focus:ring-2 focus:ring-blue-500">
+                {!orderStatuses.includes(normalizeOrderStatus(order.status)) && (
+                  <option value={normalizeOrderStatus(order.status)}>{order.status}</option>
+                )}
+                {orderStatuses.map((status) => (
+                  <option key={status} value={status}>{status}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -142,10 +155,10 @@ const statusHandler = async (event, orderId) => {
 
 //             <div>
 //               <select className="w-full border border-gray-300 rounded-lg px-3 py-2 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-//                 <option value="OrderPlaced">Order Placed</option>
+//                 <option value="Order Placed">Order Placed</option>
 //                 <option value="Packing">Packing</option>
-//                 <option value="Shipping">Shipped</option>
-//                 <option value="Out for delivery">Out For Delivery</option>
+//                 <option value="Shipped">Shipped</option>
+//                 <option value="Out for Delivery">Out for Delivery</option>
 //                 <option value="Delivered">Delivered</option>
 //               </select>
 //             </div>
@@ -190,10 +203,10 @@ const statusHandler = async (event, orderId) => {
   //           </div>
   //           <p className='test-sm sm:text-[15px'>{currency}{order.amount}</p>
   //           <select className='p-2 font-semibold'>
-  //             <option value="OrderPlaced">Order Placed</option>
+  //             <option value="Order Placed">Order Placed</option>
   //             <option value="Packing">Packing</option>
-  //             <option value="Shipping">Shipped</option>
-  //             <option value="Out for delivery">Out For delivery</option>
+  //             <option value="Shipped">Shipped</option>
+  //             <option value="Out for Delivery">Out for Delivery</option>
   //             <option value="Delivered">Delivered</option>
   //           </select>
   //         </div>

@@ -1,4 +1,6 @@
+import { unlink } from "node:fs/promises";
 import { v2 as cloudinary } from "cloudinary";
+import mongoose from "mongoose";
 import productModel from "../models/productModel.js";
 
 // Function to add a product
@@ -79,12 +81,156 @@ const removeProduct = async (req, res) => {
     }
 };
 
+const updateProduct = async (req, res) => {
+    const imageFiles = Object.values(req.files || {}).flat();
+
+    try {
+        const { id } = req.body;
+        if (typeof id !== "string" || !mongoose.isValidObjectId(id)) {
+            return res.status(400).json({ success: false, message: "A valid product ID is required" });
+        }
+
+        const product = await productModel.findById(id);
+        if (!product) {
+            return res.status(404).json({ success: false, message: "Product not found" });
+        }
+
+        const updates = {};
+        const stringFields = ["name", "description", "category", "subCategory"];
+        for (const field of stringFields) {
+            if (!Object.prototype.hasOwnProperty.call(req.body, field)) continue;
+            const value = req.body[field];
+            if (typeof value !== "string" || !value.trim()) {
+                return res.status(400).json({ success: false, message: `${field} is required` });
+            }
+            updates[field] = value.trim();
+        }
+
+        if (
+            Object.prototype.hasOwnProperty.call(updates, "category") &&
+            !["Men", "Women", "Kids"].includes(updates.category)
+        ) {
+            return res.status(400).json({ success: false, message: "Invalid product category" });
+        }
+
+        if (
+            Object.prototype.hasOwnProperty.call(updates, "subCategory") &&
+            !["Topwear", "Bottomwear", "Winterwear"].includes(updates.subCategory)
+        ) {
+            return res.status(400).json({ success: false, message: "Invalid product subcategory" });
+        }
+
+        if (Object.prototype.hasOwnProperty.call(req.body, "price")) {
+            const price = Number(req.body.price);
+            if (!Number.isFinite(price) || price <= 0) {
+                return res.status(400).json({ success: false, message: "Price must be a positive number" });
+            }
+            updates.price = price;
+        }
+
+        if (Object.prototype.hasOwnProperty.call(req.body, "sizes")) {
+            let sizes;
+            try {
+                sizes = typeof req.body.sizes === "string"
+                    ? JSON.parse(req.body.sizes)
+                    : req.body.sizes;
+            } catch {
+                return res.status(400).json({ success: false, message: "Sizes must be a valid JSON array" });
+            }
+
+            if (
+                !Array.isArray(sizes) ||
+                sizes.length === 0 ||
+                sizes.some((size) => typeof size !== "string" || !size.trim())
+            ) {
+                return res.status(400).json({ success: false, message: "At least one valid size is required" });
+            }
+            updates.sizes = [...new Set(sizes.map((size) => size.trim()))];
+        }
+
+        if (Object.prototype.hasOwnProperty.call(req.body, "bestseller")) {
+            const value = req.body.bestseller;
+            if (value !== true && value !== false && value !== "true" && value !== "false") {
+                return res.status(400).json({ success: false, message: "Bestseller must be true or false" });
+            }
+            updates.bestseller = value === true || value === "true";
+        }
+
+        const images = Array.isArray(product.image) ? [...product.image] : [];
+        const replacements = imageFiles
+            .map((file) => {
+                const match = /^image([1-4])$/.exec(file.fieldname);
+                return match ? { index: Number(match[1]) - 1, file } : null;
+            })
+            .filter(Boolean)
+            .sort((left, right) => left.index - right.index);
+
+        let nextImageCount = images.length;
+        for (const { index } of replacements) {
+            if (index > nextImageCount) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Add new images in order without skipping an image slot",
+                });
+            }
+            if (index === nextImageCount) nextImageCount += 1;
+        }
+
+        if (replacements.length > 0) {
+            const imageUrls = await Promise.all(
+                replacements.map(async ({ file }) => {
+                    const result = await cloudinary.uploader.upload(file.path, { resource_type: "image" });
+                    if (!result.secure_url) {
+                        throw new Error("Cloudinary did not return an image URL");
+                    }
+                    return result.secure_url;
+                })
+            );
+
+            replacements.forEach(({ index }, replacementIndex) => {
+                if (index === images.length) {
+                    images.push(imageUrls[replacementIndex]);
+                } else {
+                    images[index] = imageUrls[replacementIndex];
+                }
+            });
+            updates.image = images;
+        }
+
+        if (Object.keys(updates).length === 0) {
+            return res.status(400).json({ success: false, message: "No product fields were supplied to update" });
+        }
+
+        product.set(updates);
+        await product.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Product Updated",
+            product,
+        });
+    } catch (error) {
+        console.error("Product update failed:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to update product" });
+    } finally {
+        await Promise.all(imageFiles.map(async (file) => {
+            try {
+                await unlink(file.path);
+            } catch (error) {
+                if (error.code !== "ENOENT") {
+                    console.error("Uploaded temp file cleanup failed:", error.message);
+                }
+            }
+        }));
+    }
+};
+
 // Function to get a single product by ID
 const singleProduct = async (req, res) => {
     try {
-        const { productId } = req.params; // Changed from req.body to req.params
-        if (!productId) {
-            return res.status(400).json({ success: false, message: "Product ID is required" });
+        const productId = req.params.productId || req.body?.productId;
+        if (typeof productId !== "string" || !mongoose.isValidObjectId(productId)) {
+            return res.status(400).json({ success: false, message: "A valid product ID is required" });
         }
 
         const product = await productModel.findById(productId);
@@ -99,4 +245,4 @@ const singleProduct = async (req, res) => {
     }
 };
 
-export { listProducts, addProduct, removeProduct, singleProduct };
+export { listProducts, addProduct, removeProduct, singleProduct, updateProduct };

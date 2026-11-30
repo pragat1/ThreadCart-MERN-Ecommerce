@@ -192,6 +192,11 @@ export const ShopContextProvider = ({ children }) => {
   }, [getProductsData]);
 
   useEffect(() => {
+    window.addEventListener("focus", getProductsData);
+    return () => window.removeEventListener("focus", getProductsData);
+  }, [getProductsData]);
+
+  useEffect(() => {
     if (token) return;
 
     const storedToken = localStorage.getItem("token");

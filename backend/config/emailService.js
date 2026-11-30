@@ -31,19 +31,20 @@ export const sendOrderEmail = async (toEmail, items, amount) => {
 
 // Invoice Email with PDF Attachment
 export const sendInvoiceEmail = async (toEmail, pdfBuffer) => {
-  const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
-    },
-  });
+  try {
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
 
-  const mailOptions = {
-    from: `"ForEver" <${process.env.EMAIL_USER}>`,
-    to: toEmail,
-    subject: "📦 Your Order Invoice - Delivered",
-    text: `Hi there,
+    const mailOptions = {
+      from: `"ForEver" <${process.env.EMAIL_USER}>`,
+      to: toEmail,
+      subject: "📦 Your Order Invoice - Delivered",
+      text: `Hi there,
 
 We're happy to let you know that your order has been successfully delivered! 🎉
 
@@ -55,19 +56,19 @@ Thank you for shopping with ForEver. We appreciate your trust in us! 😊
 
 Best regards,  
 Team ForEver`,
-    attachments: [
-      {
-        filename: 'invoice.pdf',
-        content: pdfBuffer,
-        contentType: 'application/pdf',
-      },
-    ],
-  };
-
-  try {
+      attachments: [
+        {
+          filename: 'invoice.pdf',
+          content: pdfBuffer,
+          contentType: 'application/pdf',
+        },
+      ],
+    };
     await transporter.sendMail(mailOptions);
-    console.log("✅ Invoice email sent to", toEmail);
+    console.log("Invoice email sent");
+    return true;
   } catch (err) {
-    console.error("❌ Error sending invoice email:", err); // log full error
+    console.error("Invoice email failed:", err.message);
+    return false;
   }
 };

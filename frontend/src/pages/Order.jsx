@@ -1,24 +1,32 @@
-import React, { useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { ShopContext } from '../context/ShopContext'
 import Title from '../components/Title';
 import axios from 'axios';
+import { toast } from 'react-toastify';
+
+const normalizeOrderStatus = (status) => ({
+  OrderPlaced: 'Order Placed',
+  Shipping: 'Shipped',
+  'Out for delivery': 'Out for Delivery',
+}[status] || status)
 
 const Order = () => {
 
   const{ backendUrl, token ,currency} = useContext(ShopContext);
 
   const [orderData, setOrderData] = useState([])
-  const loadOrderData = async () => {
+  const loadOrderData = useCallback(async () => {
     try {
       if (!token) {
-        return null;
+        setOrderData([]);
+        return;
       }
       const response = await axios.post(backendUrl + "/api/order/userorders", {}, { headers: { token } });
       if (response.data.success) {
         let allOrdersItems = [] 
         response.data.orders.map((order) => {
           order.items.map((item) => {
-            item['status'] = order.status
+            item['status'] = normalizeOrderStatus(order.status)
             item['payment'] = order.payment
             item['paymentMethod'] = order.paymentMethod
             item['date'] = order.date
@@ -26,16 +34,19 @@ const Order = () => {
           })
         });
         setOrderData(allOrdersItems.reverse());
-        
+      } else {
+        toast.error(response.data.message || 'Unable to load your orders');
       }
       
     } catch (error) {
-      // console.log(error);
+      toast.error(error.response?.data?.message || error.message || 'Unable to load your orders');
     }
-  }
+  }, [backendUrl, token])
   useEffect(()=>{
-loadOrderData()
-  },[token])
+    loadOrderData()
+    window.addEventListener('focus', loadOrderData)
+    return () => window.removeEventListener('focus', loadOrderData)
+  }, [loadOrderData])
 
   return (
     <div className='border-t pt-16'>
