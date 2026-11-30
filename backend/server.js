@@ -23,7 +23,8 @@ const allowedOrigins = [
     "http://localhost:5174",
     "http://localhost:5175",
     "https://threadcart-mern-ecommerce-1.onrender.com",
-    "https://threadcart-frontend.vercel.app"
+    "https://threadcart-frontend.vercel.app",
+    "https://threadcart-admin.vercel.app"
 ];
 
 app.use(cors({
