@@ -18,26 +18,27 @@ const port = process.env.PORT || 4000
 
 // middlewares
 app.use(express.json())
+const allowedOrigins = [
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://localhost:5175",
+    "https://threadcart-mern-ecommerce-1.onrender.com",
+    "https://threadcart-frontend.vercel.app"
+];
+
 app.use(cors({
-    origin: [
-        'http://localhost:5173',
-        'http://localhost:5174',
-        'http://localhost:5175',
-        'https://threadcart-mern-ecommerce-1.onrender.com'
-    ],
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'token'],
+    origin: allowedOrigins,
     credentials: true
-}))
+}));
 
 // api endpoints
-app.use('/api/user',userRouter)
-app.use('/api/product',productRouter)
-app.use('/api/cart',cartRouter)
-app.use('/api/order',orderRouter)
+app.use('/api/user', userRouter)
+app.use('/api/product', productRouter)
+app.use('/api/cart', cartRouter)
+app.use('/api/order', orderRouter)
 
 
-app.get('/',(req,res)=>{
+app.get('/', (req, res) => {
     res.send("API working")
 })
 
