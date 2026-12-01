@@ -31,6 +31,7 @@ app.use(cors({
     origin: allowedOrigins,
     credentials: true
 }));
+ewhgwhehhweqw
 // api endpoints
 app.use('/api/user', userRouter)
 app.use('/api/product', productRouter)

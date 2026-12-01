@@ -229,8 +229,8 @@ const updateProduct = async (req, res) => {
 const singleProduct = async (req, res) => {
     try {
         const productId = req.params.productId || req.body?.productId;
-        if (typeof productId !== "string" || !mongoose.isValidObjectId(productId)) {
-            return res.status(400).json({ success: false, message: "A valid product ID is required" });
+        if (!productId) {
+            return res.status(400).json({ success: false, message: "Product ID is required" });
         }
 
         const product = await productModel.findById(productId);

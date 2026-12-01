@@ -1,11 +1,10 @@
-import { useContext, useState } from 'react';
+import React, { useContext, useState } from 'react';
 import Title from '../components/Title';
 import CartTotal from '../components/CartTotal';
 import { assets } from '../assets/assets';
 import { ShopContext } from '../context/ShopContext';
 import { FaSpinner } from 'react-icons/fa';
 import axios from 'axios';
-import { toast } from 'react-toastify';
 
 const PlaceOrder = () => {
 const [method, setMethod] = useState('cod');
@@ -42,14 +41,9 @@ setFormData((prevData) => ({
 }));
 };
 
-const initPay = (order, keyId) => {
-if (!keyId) {
-toast.error('Online payment is not configured. Please try again later.');
-return;
-}
-
+const initPay = (order) => {
 const options = {
-key: keyId,
+key: import.meta.env.VITE_RAZORPAY_KEY_ID,
 amount: order.amount,
 currency: order.currency,
 name: 'ThreadCart',
@@ -67,23 +61,14 @@ response,
       if (data.success) {
         setCartItems({});
         navigate('/orders');
-      } else {
-        toast.error(data.message || 'Unable to verify payment');
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || error.message || 'Unable to verify payment');
+      console.error(error);
     }
   }
 };
 
-options.modal = {
-ondismiss: () => toast.info('Payment was cancelled; the order remains pending.')
-};
-
 const razorpay = new window.Razorpay(options);
-razorpay.on('payment.failed', (response) => {
-toast.error(response.error?.description || 'Payment failed');
-});
 razorpay.open();
 
 
@@ -132,8 +117,6 @@ try {
       if (response.data.success) {
         setCartItems({});
         navigate('/orders');
-      } else {
-        toast.error(response.data.message || 'Unable to place order');
       }
       break;
     }
@@ -146,9 +129,7 @@ try {
       );
 
       if (responseRazorpay.data.success && responseRazorpay.data.order) {
-        initPay(responseRazorpay.data.order, responseRazorpay.data.key_id);
-      } else {
-        toast.error(responseRazorpay.data.message || 'Unable to start Razorpay checkout');
+        initPay(responseRazorpay.data.order);
       }
       break;
     }
@@ -157,7 +138,7 @@ try {
       break;
   }
 } catch (error) {
-  toast.error(error.response?.data?.message || error.message || 'Unable to place order');
+  console.error(error);
 } finally {
   setLoading(false);
 }

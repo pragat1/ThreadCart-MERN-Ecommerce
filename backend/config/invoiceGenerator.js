@@ -23,13 +23,12 @@ const generateInvoice = async (order) => {
 
     doc.fontSize(12).text(`Order ID: ${order._id}`);
     doc.text(`Customer Email: ${order.user.email}`);
-    const orderDate = new Date(order.date ?? order.createdAt);
-    doc.text(`Order Date: ${Number.isNaN(orderDate.getTime()) ? "Not available" : orderDate.toLocaleString()}`);
+    doc.text(`Order Date: ${new Date(order.createdAt).toLocaleString()}`);
     doc.moveDown();
 
     doc.text("Products:");
     order.items.forEach((item, index) => {
-      doc.text(`${index + 1}. ${item.name} x ${item.quantity} = ₹${item.price * item.quantity}`);
+      doc.text(`${index + 1}. ${item.name} x ${item.quantity} = ₹${item.price}`);
     });
 
     doc.moveDown();

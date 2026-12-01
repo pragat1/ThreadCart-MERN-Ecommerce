@@ -1,6 +1,4 @@
-import mongoose from "mongoose";
-import { createHmac, timingSafeEqual } from "node:crypto";
-import orderModel, { ORDER_STATUSES } from "../models/orderModel.js";
+import orderModel from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
 import razorpay from "razorpay";
 import { sendOrderEmail } from "../config/emailService.js";
@@ -149,10 +147,6 @@ const verifyStripe = async (req, res) => {
 
 const placeOrderRazorpay = async (req, res) => {
   try {
-    if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-      return res.status(503).json({ success: false, message: "Razorpay is not configured" });
-    }
-
     const { userId, items, amount, address } = req.body;
 
     const orderData = {
@@ -180,7 +174,7 @@ const placeOrderRazorpay = async (req, res) => {
         return res.json({ success: false, message: error })
 
       }
-      res.json({ success: true, order, key_id: process.env.RAZORPAY_KEY_ID })
+      res.json({ success: true, order })
 
     })
 
@@ -197,55 +191,21 @@ const placeOrderRazorpay = async (req, res) => {
 
 const verifyRazorpay = async (req, res) => {
   try {
-    const { userId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
-    if (
-      typeof razorpay_order_id !== "string" ||
-      typeof razorpay_payment_id !== "string" ||
-      typeof razorpay_signature !== "string" ||
-      !/^[a-f0-9]{64}$/i.test(razorpay_signature)
-    ) {
-      return res.status(400).json({ success: false, message: "Invalid Razorpay payment details" });
-    }
 
-    const expectedSignature = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-      .digest("hex");
-    const suppliedSignature = Buffer.from(razorpay_signature, "hex");
-    const expectedSignatureBuffer = Buffer.from(expectedSignature, "hex");
-    if (!timingSafeEqual(suppliedSignature, expectedSignatureBuffer)) {
-      return res.status(400).json({ success: false, message: "Razorpay payment signature verification failed" });
-    }
+    const { userId, razorpay_order_id } = req.body
 
     const orderInfo = await razorepayInstance.orders.fetch(razorpay_order_id)
     if (orderInfo.status === 'paid') {
-      if (!mongoose.isValidObjectId(orderInfo.receipt)) {
-        return res.status(400).json({ success: false, message: "Razorpay order receipt is invalid" });
-      }
-
-      const order = await orderModel.findById(orderInfo.receipt);
-      if (!order) {
-        return res.status(404).json({ success: false, message: "Order not found" });
-      }
-      if (order.userId !== userId) {
-        return res.status(403).json({ success: false, message: "Order does not belong to this user" });
-      }
-      if (order.payment) {
-        return res.json({ success: true, message: "Payment already verified" });
-      }
-
-      const updatedOrder = await orderModel.findByIdAndUpdate(
-        orderInfo.receipt,
-        { payment: true },
-        { new: true, runValidators: true }
-      );
+      await orderModel.findByIdAndUpdate(orderInfo.receipt, { payment: true })
       await userModel.findByIdAndUpdate(userId, { cartData: {} })
 
 
       // Get user email and order data
       const user = await userModel.findById(userId);
+      const order = await orderModel.findById(orderInfo.receipt);
 
       if (user?.email) {
-        await sendOrderEmail(user.email, updatedOrder.items, updatedOrder.amount);
+        await sendOrderEmail(user.email, order.items, order.amount);
       }
 
 
@@ -289,51 +249,34 @@ const userOrders = async (req, res) => {
 // User Order Data for Frontend
 const updateStatus = async (req, res) => {
   try {
-    const { orderId, status } = req.body || {};
-    if (typeof orderId !== "string" || !mongoose.isValidObjectId(orderId)) {
-      return res.status(400).json({ success: false, message: "A valid order ID is required" });
-    }
-    if (typeof status !== "string" || !ORDER_STATUSES.includes(status)) {
-      return res.status(400).json({ success: false, message: "Invalid order status" });
-    }
+    const { orderId, status } = req.body;
 
-    const updatedOrder = await orderModel.findByIdAndUpdate(
-      orderId,
-      { status },
-      { new: true, runValidators: true }
-    );
-    if (!updatedOrder) {
-      return res.status(404).json({ success: false, message: "Order not found" });
-    }
+    // Step 1: Update the order status
+    const updatedOrder = await orderModel.findByIdAndUpdate(orderId, { status }, { new: true });
 
+    // Step 2: Check if status is "Delivered"
     if (status === "Delivered") {
-      try {
-        const user = await userModel.findById(updatedOrder.userId);
-        if (!user?.email) throw new Error("User email not found");
-
-        updatedOrder.user = { email: user.email };
-        const invoiceBuffer = await generateInvoice(updatedOrder);
-        const emailSent = await sendInvoiceEmail(user.email, invoiceBuffer);
-        if (!emailSent) throw new Error("Invoice email could not be sent");
-      } catch (invoiceError) {
-        console.error("Order status saved, but invoice delivery failed:", invoiceError.message);
-        return res.status(200).json({
-          success: true,
-          invoiceSent: false,
-          message: "Status updated, but the invoice could not be generated or emailed",
-        });
+      // Populate user for email
+      const user = await userModel.findById(updatedOrder.userId);
+      if (!user?.email) {
+        return res.json({ success: false, message: "User email not found" });
       }
+
+      // Add user details to order (for invoice)
+      updatedOrder.user = { email: user.email };
+
+      // Step 3: Generate invoice PDF
+      const invoiceBuffer = await generateInvoice(updatedOrder);
+
+      // Step 4: Send Invoice Email
+      await sendInvoiceEmail(user.email, invoiceBuffer);
     }
 
-    return res.json({
-      success: true,
-      invoiceSent: status === "Delivered" ? true : undefined,
-      message: "Status Updated",
-    });
+    res.json({ success: true, message: "Status Updated" });
 
   } catch (error) {
-    console.error("Order status update failed:", error.message);
-    return res.status(500).json({ success: false, message: "Unable to update order status" });
+    console.log(error);
+    res.json({ success: false, message: error.message });
   }
 };
 
