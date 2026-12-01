@@ -86,8 +86,7 @@ useEffect(() => {
         placeholder="Password"
         required
       />
-      <div className="w-full flex justify-between text-sm mt-[-8px]">
-        <p className="cursor-pointer text-gray-600 hover:underline">Forgot your Password?</p>
+      <div className="w-full flex justify-end text-sm mt-[-8px]">
         {
           currentState === 'Login'
             ? (<p onClick={() => setCurrentState('Sign Up')} className="cursor-pointer text-gray-600 hover:underline">Create account</p>)

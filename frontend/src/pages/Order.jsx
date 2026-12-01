@@ -20,6 +20,7 @@ const Order = () => {
           order.items.map((item) => {
             item['status'] = order.status
             item['payment'] = order.payment
+            item['paymentStatus'] = order.paymentStatus || (order.payment ? 'paid' : 'pending')
             item['paymentMethod'] = order.paymentMethod
             item['date'] = order.date
             allOrdersItems.push(item)
@@ -59,6 +60,9 @@ loadOrderData()
                     </div>
                     <p className='mt-1'>Date: <span className='text-gray-400'>{new Date(item.date).toDateString()}</span></p>
                     <p className='mt-1'>Payment: <span className='text-gray-400'>{item.paymentMethod}</span></p>
+                    <p className='mt-1'>Payment status: <span className={item.paymentStatus === 'failed' ? 'text-red-600' : 'text-gray-400'}>
+                      {item.paymentStatus === 'paid' ? 'Paid' : item.paymentStatus === 'failed' ? 'Failed' : 'Pending'}
+                    </span></p>
 
                   </div>
                 </div>
@@ -67,7 +71,6 @@ loadOrderData()
                     <p className="w-2 h-2 rounded-full bg-green-500"></p>
                     <p className="text-sm md:text-base"> {item.status}</p>
                   </div>
-                  <button onClick={loadOrderData} className="border border-gray-300 px-4 py-2 text-sm font-medium rounded-md hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">Track Order</button>
                 </div>
             </div>
           ))

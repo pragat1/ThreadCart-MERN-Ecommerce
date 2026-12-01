@@ -23,7 +23,7 @@ const generateInvoice = async (order) => {
 
     doc.fontSize(12).text(`Order ID: ${order._id}`);
     doc.text(`Customer Email: ${order.user.email}`);
-    doc.text(`Order Date: ${new Date(order.createdAt).toLocaleString()}`);
+    doc.text(`Order Date: ${new Date(order.date ?? order.createdAt).toLocaleString()}`);
     doc.moveDown();
 
     doc.text("Products:");

@@ -3,7 +3,6 @@ import { ShopContext } from '../context/ShopContext';
 import { assets } from '../assets/assets';
 import Title from '../components/Title';
 import ProductItem from '../components/ProductItem';
-import Newsletter from '../components/Newsletter';
 
 const Collection = () => {
   const {
@@ -159,7 +158,6 @@ const Collection = () => {
         </div>
       </div>
 
-      {/* Closing Newsletter Component */}
     </div>
   );
 };

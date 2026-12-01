@@ -14,7 +14,7 @@ const AboutSection = () => {
           "div",
           { className: "lg:w-1/2" },
           React.createElement("img", {
-            src: "/src/assets/about_img.png",
+            src: "/src/assets/about_img.jpg",
             alt: "Fashion items layout",
             className: "rounded-lg shadow-lg w-full",
           })

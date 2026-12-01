@@ -1,5 +1,5 @@
 import validator from "validator"
-import bcrypt, { hash } from "bcrypt"
+import bcrypt from "bcrypt"
 import jwt from 'jsonwebtoken'
 import userModel from "../models/userModel.js";
 
@@ -14,7 +14,9 @@ const loginUser = async (req, res) => {
 
         const {email,password} = req.body;
 
-        const user = await userModel.findOne({email});
+        const normalizedEmail = email?.trim();
+        const user = await userModel.findOne({ email: normalizedEmail })
+            .collation({ locale: 'en', strength: 2 });
 
         if(!user) {
             return res.json({success:false, message:"user dosen't exists"})
@@ -45,13 +47,15 @@ const registerUser = async (req,res) => {
         const { name, email, password } = req.body;
 
         // cheaking user already exists or not
-        const exists = await userModel.findOne({email})
+        const normalizedEmail = email?.trim().toLowerCase();
+        const exists = await userModel.findOne({ email: normalizedEmail })
+            .collation({ locale: 'en', strength: 2 });
         if(exists) {
             return res.json({success:false, message:"user already exists"})
         }
 
         // validating email format & strong password
-        if(!validator.isEmail(email)) {
+        if(typeof normalizedEmail !== 'string' || !validator.isEmail(normalizedEmail)) {
             return res.json({success:false, message:"Please enter a valid email"})
         }
         if(password.length < 8) {
@@ -64,7 +68,7 @@ const registerUser = async (req,res) => {
 
         const newUser = new userModel({
             name,
-            email,
+            email: normalizedEmail,
             password:hashedpassword
         })
 
@@ -175,6 +179,7 @@ const updateUserProfile = async (req, res) => {
         });
     }
 };
+
 export {
     loginUser,
     registerUser,

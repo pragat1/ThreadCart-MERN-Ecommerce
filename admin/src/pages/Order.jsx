@@ -32,11 +32,11 @@ const statusHandler = async (event, orderId) => {
     const response = await axios.post(backendUrl + "/api/order/status", { orderId, status: event.target.value }, { headers: { token } })
     if (response.data.success) {
       await fetchAllOrders()
-      
+    } else {
+      toast.error(response.data.message || 'Unable to update order status.');
     }
   } catch (error) {
-    console.log(error)
-    toast.success(response.data.message)
+    toast.error(error.response?.data?.message || error.message || 'Unable to update order status.');
   }
 }
 
@@ -80,12 +80,33 @@ const statusHandler = async (event, orderId) => {
             {/* Right Section */}
             <div className="mt-4 md:mt-0 md:w-1/3 space-y-3 text-sm text-gray-700">
               <p><span className="font-semibold">Payment Method:</span> {order.paymentMethod}</p>
-              <p><span className="font-semibold">Payment Status:</span> <span className={`font-bold ${order.payment ? 'text-green-600' : 'text-red-500'}`}>{order.payment ? 'Done' : 'Pending'}</span></p>
+              <p>
+                <span className="font-semibold">Payment Status:</span>{" "}
+                <span className={`font-bold ${
+                  order.payment || order.paymentStatus === 'paid'
+                    ? 'text-green-600'
+                    : order.paymentStatus === 'failed'
+                      ? 'text-red-600'
+                      : 'text-amber-600'
+                }`}>
+                  {order.payment || order.paymentStatus === 'paid'
+                    ? 'Paid'
+                    : order.paymentStatus === 'failed'
+                      ? 'Failed'
+                      : 'Pending'}
+                </span>
+              </p>
               <p><span className="font-semibold">Date:</span> {new Date(order.date).toLocaleDateString()}</p>
               <p className="text-lg font-bold text-blue-700">{currency}{order.amount}</p>
   
-              <select onChange={(event)=> statusHandler(event,order._id)} value={order.status} className="w-full rounded-md border border-gray-300 shadow-sm px-3 py-2 focus:ring-2 focus:ring-blue-500">
-                <option value="OrderPlaced">Order Placed</option>
+              <select
+                onChange={(event)=> statusHandler(event,order._id)}
+                value={order.status}
+                disabled={order.paymentMethod === 'Razorpay' && !order.payment}
+                title={order.paymentMethod === 'Razorpay' && !order.payment ? 'Verify payment before fulfilling this order' : undefined}
+                className="w-full rounded-md border border-gray-300 shadow-sm px-3 py-2 focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <option value="Order Placed">Order Placed</option>
                 <option value="Packing">Packing</option>
                 <option value="Shipping">Shipped</option>
                 <option value="Out for delivery">Out For Delivery</option>
@@ -142,7 +163,7 @@ const statusHandler = async (event, orderId) => {
 
 //             <div>
 //               <select className="w-full border border-gray-300 rounded-lg px-3 py-2 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-//                 <option value="OrderPlaced">Order Placed</option>
+//                 <option value="Order Placed">Order Placed</option>
 //                 <option value="Packing">Packing</option>
 //                 <option value="Shipping">Shipped</option>
 //                 <option value="Out for delivery">Out For Delivery</option>
@@ -190,7 +211,7 @@ const statusHandler = async (event, orderId) => {
   //           </div>
   //           <p className='test-sm sm:text-[15px'>{currency}{order.amount}</p>
   //           <select className='p-2 font-semibold'>
-  //             <option value="OrderPlaced">Order Placed</option>
+  //             <option value="Order Placed">Order Placed</option>
   //             <option value="Packing">Packing</option>
   //             <option value="Shipping">Shipped</option>
   //             <option value="Out for delivery">Out For delivery</option>

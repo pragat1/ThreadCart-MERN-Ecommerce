@@ -3,6 +3,64 @@ import { v2 as cloudinary } from "cloudinary";
 import mongoose from "mongoose";
 import productModel from "../models/productModel.js";
 
+const getCloudinaryPublicId = (imageUrl) => {
+    let parsedUrl;
+    try {
+        parsedUrl = new URL(imageUrl);
+    } catch {
+        return null;
+    }
+
+    if (parsedUrl.hostname !== "res.cloudinary.com") return null;
+
+    const pathSegments = parsedUrl.pathname.split("/").filter(Boolean);
+    const uploadIndex = pathSegments.indexOf("upload");
+    if (uploadIndex === -1) return null;
+
+    const afterUpload = pathSegments.slice(uploadIndex + 1);
+    const versionIndex = afterUpload.findIndex((segment) => /^v\d+$/.test(segment));
+    if (versionIndex === -1) return null;
+
+    const publicIdSegments = afterUpload.slice(versionIndex + 1);
+    const lastSegment = publicIdSegments[publicIdSegments.length - 1];
+    if (!lastSegment) return null;
+
+    const extensionIndex = lastSegment.lastIndexOf(".");
+    if (extensionIndex > 0) {
+        publicIdSegments[publicIdSegments.length - 1] = lastSegment.slice(0, extensionIndex);
+    }
+
+    try {
+        return decodeURIComponent(publicIdSegments.join("/"));
+    } catch {
+        return null;
+    }
+};
+
+const deleteUnusedCloudinaryImages = async (imageUrls) => {
+    let cleanupFailed = false;
+    for (const imageUrl of new Set(imageUrls)) {
+        const publicId = getCloudinaryPublicId(imageUrl);
+        if (!publicId) continue;
+
+        try {
+            if (await productModel.exists({ image: imageUrl })) continue;
+
+            const result = await cloudinary.uploader.destroy(publicId, {
+                resource_type: "image",
+                invalidate: true,
+            });
+            if (!["ok", "not found"].includes(result.result)) {
+                throw new Error(`Unexpected Cloudinary delete result: ${result.result}`);
+            }
+        } catch (error) {
+            cleanupFailed = true;
+            console.error("Cloudinary image cleanup failed:", error.message);
+        }
+    }
+    return cleanupFailed;
+};
+
 // Function to add a product
 const addProduct = async (req, res) => {
     try {
@@ -16,6 +74,9 @@ const addProduct = async (req, res) => {
 
         // Filter out undefined images
         const images = [image1, image2, image3, image4].filter(item => item);
+        if (images.length === 0) {
+            return res.status(400).json({ success: false, message: "Upload at least one product image" });
+        }
 
         // Upload images to Cloudinary and get URLs
         let imagesUrl = await Promise.all(
@@ -73,8 +134,19 @@ const removeProduct = async (req, res) => {
             return res.status(400).json({ success: false, message: "Product ID is required" });
         }
 
-        await productModel.findByIdAndDelete(req.body.id);
-        res.json({ success: true, message: "Product Removed" });
+        const product = await productModel.findByIdAndDelete(req.body.id);
+        if (!product) {
+            return res.status(404).json({ success: false, message: "Product not found" });
+        }
+
+        const imageCleanupFailed = await deleteUnusedCloudinaryImages(product.image || []);
+        return res.json({
+            success: true,
+            imageCleanupFailed,
+            message: imageCleanupFailed
+                ? "Product removed, but some stored images could not be deleted."
+                : "Product Removed",
+        });
     } catch (error) {
         console.log(error);
         res.status(500).json({ success: false, message: error.message });
@@ -83,6 +155,7 @@ const removeProduct = async (req, res) => {
 
 const updateProduct = async (req, res) => {
     const imageFiles = Object.values(req.files || {}).flat();
+    let removedImageUrls = [];
 
     try {
         const { id } = req.body;
@@ -157,6 +230,37 @@ const updateProduct = async (req, res) => {
         }
 
         const images = Array.isArray(product.image) ? [...product.image] : [];
+        let removalIndexes = [];
+        if (Object.prototype.hasOwnProperty.call(req.body, "removeImageIndexes")) {
+            try {
+                removalIndexes = typeof req.body.removeImageIndexes === "string"
+                    ? JSON.parse(req.body.removeImageIndexes)
+                    : req.body.removeImageIndexes;
+            } catch {
+                return res.status(400).json({
+                    success: false,
+                    message: "Image removal indexes must be a valid JSON array",
+                });
+            }
+
+            if (
+                !Array.isArray(removalIndexes) ||
+                removalIndexes.some((index) => !Number.isInteger(index))
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Image removal indexes must be a valid JSON array",
+                });
+            }
+            removalIndexes = [...new Set(removalIndexes)];
+            if (removalIndexes.some((index) => index < 0 || index >= images.length)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "An image removal index is invalid",
+                });
+            }
+        }
+
         const replacements = imageFiles
             .map((file) => {
                 const match = /^image([1-4])$/.exec(file.fieldname);
@@ -176,7 +280,19 @@ const updateProduct = async (req, res) => {
             if (index === nextImageCount) nextImageCount += 1;
         }
 
-        if (replacements.length > 0) {
+        const replacementIndexes = new Set(replacements.map(({ index }) => index));
+        const effectiveRemovalIndexes = removalIndexes.filter((index) => !replacementIndexes.has(index));
+        const resultingImageCount = images.length
+            - effectiveRemovalIndexes.length
+            + replacements.filter(({ index }) => index >= images.length).length;
+        if (resultingImageCount === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "At least one product image is required",
+            });
+        }
+
+        if (replacements.length > 0 || effectiveRemovalIndexes.length > 0) {
             const imageUrls = await Promise.all(
                 replacements.map(async ({ file }) => {
                     const result = await cloudinary.uploader.upload(file.path, { resource_type: "image" });
@@ -187,14 +303,23 @@ const updateProduct = async (req, res) => {
                 })
             );
 
-            replacements.forEach(({ index }, replacementIndex) => {
-                if (index === images.length) {
-                    images.push(imageUrls[replacementIndex]);
-                } else {
-                    images[index] = imageUrls[replacementIndex];
+            const replacementUrls = new Map(
+                replacements.map(({ index }, replacementIndex) => [index, imageUrls[replacementIndex]])
+            );
+            const removedIndexes = new Set(effectiveRemovalIndexes);
+            const updatedImages = [];
+            images.forEach((image, index) => {
+                if (replacementUrls.has(index)) {
+                    updatedImages.push(replacementUrls.get(index));
+                } else if (!removedIndexes.has(index)) {
+                    updatedImages.push(image);
                 }
             });
-            updates.image = images;
+            replacements.forEach(({ index }) => {
+                if (index >= images.length) updatedImages.push(replacementUrls.get(index));
+            });
+            removedImageUrls = images.filter((image) => !updatedImages.includes(image));
+            updates.image = updatedImages;
         }
 
         if (Object.keys(updates).length === 0) {
@@ -203,10 +328,14 @@ const updateProduct = async (req, res) => {
 
         product.set(updates);
         await product.save();
+        const imageCleanupFailed = await deleteUnusedCloudinaryImages(removedImageUrls);
 
         return res.status(200).json({
             success: true,
-            message: "Product Updated",
+            imageCleanupFailed,
+            message: imageCleanupFailed
+                ? "Product updated, but some old images could not be deleted from storage."
+                : "Product Updated",
             product,
         });
     } catch (error) {

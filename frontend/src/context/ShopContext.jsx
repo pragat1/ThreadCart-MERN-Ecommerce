@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -55,6 +55,8 @@ export const ShopContextProvider = ({ children }) => {
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState(null);
   const [token, setToken] = useState("");
+  const cartItemsRef = useRef(cartItems);
+  cartItemsRef.current = cartItems;
   const navigate = useNavigate();
 
   const productsEmpty =
@@ -160,7 +162,7 @@ export const ShopContextProvider = ({ children }) => {
 
 
   // Get user cart data
-  const getUserCart = useCallback(async (token) => {
+  const getUserCart = useCallback(async (token, guestCart = {}) => {
     if (!token) return;
 
     try {
@@ -180,7 +182,30 @@ export const ShopContextProvider = ({ children }) => {
       ) {
         toast.error("Cart service returned an invalid response");
       } else {
-        setCartItems(data.cartData);
+        const mergedCart = Object.fromEntries(
+          Object.entries(data.cartData).map(([itemId, sizes]) => [itemId, { ...sizes }])
+        );
+
+        const guestItems = Object.entries(guestCart).flatMap(([itemId, sizes]) =>
+          Object.entries(sizes)
+            .filter(([, quantity]) => Number.isInteger(quantity) && quantity > 0)
+            .map(([size, quantity]) => ({ itemId, size, quantity }))
+        );
+
+        if (guestItems.length > 0) {
+          await axios.post(
+            `${getBackendBaseUrl(backendUrl)}/api/cart/merge`,
+            { items: guestItems },
+            { headers: { token } }
+          );
+        }
+
+        for (const { itemId, size, quantity } of guestItems) {
+          if (!mergedCart[itemId]) mergedCart[itemId] = {};
+          mergedCart[itemId][size] = (mergedCart[itemId][size] || 0) + quantity;
+        }
+
+        setCartItems(mergedCart);
       }
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to load your cart"));
@@ -197,13 +222,13 @@ export const ShopContextProvider = ({ children }) => {
   }, [getProductsData]);
 
   useEffect(() => {
-    if (token) return;
-
-    const storedToken = localStorage.getItem("token");
-    if (storedToken) {
-      setToken(storedToken);
-      getUserCart(storedToken);
+    if (!token) {
+      const storedToken = localStorage.getItem("token");
+      if (storedToken) setToken(storedToken);
+      return;
     }
+
+    getUserCart(token, cartItemsRef.current);
   }, [token, getUserCart]);
 
   return (

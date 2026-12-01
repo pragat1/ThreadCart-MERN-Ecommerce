@@ -1,45 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
-import { assets } from '../assets/assets';
 import { backendUrl, currency } from '../App';
 import { toast } from 'react-toastify';
-
-const ImageSlot = ({ index, currentUrl, file, disabled, onFileChange }) => {
-  const [previewUrl, setPreviewUrl] = useState('');
-
-  useEffect(() => {
-    if (!file) {
-      setPreviewUrl('');
-      return undefined;
-    }
-
-    const objectUrl = URL.createObjectURL(file);
-    setPreviewUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
-
-  return (
-    <label htmlFor={`image${index + 1}`} className={disabled ? 'opacity-50' : 'cursor-pointer'}>
-      <img
-        className="w-24 h-24 object-cover border rounded-md shadow-sm"
-        src={previewUrl || currentUrl || assets.upload_area}
-        alt={currentUrl ? `Product image ${index + 1}` : `Upload image ${index + 1}`}
-      />
-      <span className="block mt-1 text-xs text-gray-600">
-        {currentUrl ? `Replace image ${index + 1}` : `Add image ${index + 1}`}
-      </span>
-      <input
-        id={`image${index + 1}`}
-        type="file"
-        accept="image/*"
-        disabled={disabled}
-        onChange={(event) => onFileChange(event.target.files?.[0] || null)}
-        hidden
-      />
-    </label>
-  );
-};
+import ImageUploadSlot from '../components/ImageUploadSlot';
 
 const Edit = ({ token }) => {
   const { productId } = useParams();
@@ -53,6 +17,7 @@ const Edit = ({ token }) => {
   const [sizes, setSizes] = useState([]);
   const [bestseller, setBestseller] = useState(false);
   const [replacementImages, setReplacementImages] = useState([null, null, null, null]);
+  const [removedImageIndexes, setRemovedImageIndexes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -84,6 +49,8 @@ const Edit = ({ token }) => {
         setSubCategory(currentProduct.subCategory || 'Topwear');
         setSizes(Array.isArray(currentProduct.sizes) ? currentProduct.sizes : []);
         setBestseller(Boolean(currentProduct.bestseller));
+        setReplacementImages([null, null, null, null]);
+        setRemovedImageIndexes([]);
       } catch (requestError) {
         if (!cancelled) {
           const message = requestError.response?.data?.message || requestError.message;
@@ -114,6 +81,20 @@ const Edit = ({ token }) => {
         currentIndex === index ? file : currentFile
       ))
     ));
+    if (file) {
+      setRemovedImageIndexes((currentIndexes) => (
+        currentIndexes.filter((currentIndex) => currentIndex !== index)
+      ));
+    }
+  };
+
+  const removeImage = (index) => {
+    setReplacementImage(index, null);
+    if (product?.image?.[index]) {
+      setRemovedImageIndexes((currentIndexes) => (
+        currentIndexes.includes(index) ? currentIndexes : [...currentIndexes, index]
+      ));
+    }
   };
 
   const onSubmitHandler = async (event) => {
@@ -130,6 +111,17 @@ const Edit = ({ token }) => {
       return;
     }
 
+    const originalImageCount = product.image?.length || 0;
+    const removedCount = removedImageIndexes.filter((index) => !replacementImages[index]).length;
+    const addedImageCount = replacementImages.reduce(
+      (count, file, index) => (file && index >= originalImageCount ? count + 1 : count),
+      0
+    );
+    if (originalImageCount - removedCount + addedImageCount === 0) {
+      toast.error('Keep at least one product image');
+      return;
+    }
+
     const formData = new FormData();
     formData.append('id', product._id);
     formData.append('name', name.trim());
@@ -139,6 +131,9 @@ const Edit = ({ token }) => {
     formData.append('subCategory', subCategory);
     formData.append('sizes', JSON.stringify(sizes));
     formData.append('bestseller', String(bestseller));
+    if (removedImageIndexes.length > 0) {
+      formData.append('removeImageIndexes', JSON.stringify(removedImageIndexes));
+    }
     replacementImages.forEach((file, index) => {
       if (file) formData.append(`image${index + 1}`, file);
     });
@@ -156,7 +151,11 @@ const Edit = ({ token }) => {
         throw new Error(response.data.message || 'Unable to update product');
       }
 
-      toast.success(response.data.message || 'Product updated');
+      if (response.data.imageCleanupFailed) {
+        toast.warning(response.data.message || 'Product updated, but some old images could not be deleted from storage.');
+      } else {
+        toast.success(response.data.message || 'Product updated');
+      }
       navigate('/list');
     } catch (requestError) {
       const message = requestError.response?.data?.message || requestError.message;
@@ -201,13 +200,14 @@ const Edit = ({ token }) => {
             const currentUrl = product.image?.[index] || '';
             const disabled = index >= 4 || (!currentUrl && index > (product.image?.length || 0));
             return (
-              <ImageSlot
+              <ImageUploadSlot
                 key={index}
                 index={index}
-                currentUrl={currentUrl}
+                currentUrl={removedImageIndexes.includes(index) ? '' : currentUrl}
                 file={replacementImages[index] || null}
                 disabled={disabled}
                 onFileChange={(file) => setReplacementImage(index, file)}
+                onRemove={() => removeImage(index)}
               />
             );
           })}

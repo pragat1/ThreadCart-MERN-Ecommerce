@@ -1,7 +1,6 @@
-import React, { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ShopContext } from '../context/ShopContext';
-import { assets } from '../assets/assets'; 
 import RelatedProducts from '../components/Relatedproducts';
 
 const Product = () => {
@@ -45,14 +44,6 @@ const Product = () => {
         {/* ---------- Product Info ---------- */}
         <div className='flex-1'>
           <h1 className='font-medium text-2xl mt-2'>{productData.name}</h1>
-          <div className='flex items-center gap-1 mt-2'>
-            {/* Display ratings */}
-            {[...Array(4)].map((_, index) => (
-              <img key={index} src={assets.star_icon} alt="Star" className="w-3.5" />
-            ))}
-            <img src={assets.star_dull_icon} alt="Empty Star" className="w-3.5" />
-            <p className='pl-2'>(122)</p>
-          </div>
           <p className='mt-5 text-3xl font-medium'>
             {currency}{productData.price}
           </p>
@@ -88,11 +79,10 @@ const Product = () => {
         </div>
       </div>
 
-      {/* ---------- Description & Review Section --------- */}
+      {/* ---------- Product Description ---------- */}
       <div className='mt-20'>
         <div className='flex'>
           <b className='border px-5 py-3 text-sm'>Description</b>
-          <b className='border px-5 py-3 text-sm'>Reviews (122)</b>
         </div>
         <div className='flex flex-col gap-4 border px-6 py-6 text-sm text-gray-500'>
           <p>

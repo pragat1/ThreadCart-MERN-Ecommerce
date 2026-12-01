@@ -26,7 +26,11 @@ const List = ({ token }) => {
     try {
       const response = await axios.post(backendUrl + '/api/product/remove', { id }, { headers: { token } });
       if (response.data.success) {
-        toast.success(response.data.message);
+        if (response.data.imageCleanupFailed) {
+          toast.warning(response.data.message || 'Product removed, but some stored images could not be deleted.');
+        } else {
+          toast.success(response.data.message);
+        }
         await fetchList();
       } else {
         toast.error(response.data.message);

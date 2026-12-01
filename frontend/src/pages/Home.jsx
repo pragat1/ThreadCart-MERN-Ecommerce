@@ -4,7 +4,6 @@ import LatestCollection from '../components/LatestCollection'
 import Title from '../components/Title'
 import BestSeller from '../components/BestSeller'
 import Ourpolicy from '../components/Ourpolicy'
-import Newsletter from '../components/Newsletter'
 
 const Home = () => {
   return (
@@ -14,7 +13,6 @@ const Home = () => {
       <BestSeller/>
       <Ourpolicy/>
       {/*<Title/>*/}
-      <Newsletter/>
     </div>
   )
 }

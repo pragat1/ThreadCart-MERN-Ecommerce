@@ -1,14 +1,11 @@
 import React, { useState } from 'react'
-import { assets } from '../assets/assets'
 import axios from 'axios';
 import { backendUrl } from '../App';
 import { toast } from 'react-toastify';
+import ImageUploadSlot from '../components/ImageUploadSlot';
 
 const Add = ({ token }) => {
-  const [image1, setImage1] = useState(false);
-  const [image2, setImage2] = useState(false);
-  const [image3, setImage3] = useState(false);
-  const [image4, setImage4] = useState(false);
+  const [images, setImages] = useState([null, null, null, null]);
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -20,6 +17,11 @@ const Add = ({ token }) => {
 
   const onSubmitHandler = async (e) => {
     e.preventDefault();
+    if (!images.some(Boolean)) {
+      toast.error("Upload at least one product image.");
+      return;
+    }
+
     try {
       const formData = new FormData();
       formData.append("name", name);
@@ -30,10 +32,9 @@ const Add = ({ token }) => {
       formData.append("bestseller", bestseller);
       formData.append("sizes", JSON.stringify(sizes));
 
-      image1 && formData.append("image1", image1);
-      image2 && formData.append("image2", image2);
-      image3 && formData.append("image3", image3);
-      image4 && formData.append("image4", image4);
+      images.forEach((image, index) => {
+        if (image) formData.append(`image${index + 1}`, image);
+      });
 
       const response = await axios.post(backendUrl + '/api/product/add', formData, { headers: { token } });
 
@@ -41,10 +42,7 @@ const Add = ({ token }) => {
         toast.success(response.data.message);
         setName("");
         setDescription("");
-        setImage1(false);
-        setImage2(false);
-        setImage3(false);
-        setImage4(false);
+        setImages([null, null, null, null]);
         setPrice("");
       } else {
         toast.error(response.data.message);
@@ -60,11 +58,23 @@ const Add = ({ token }) => {
       <div className="w-full">
         <p className="mb-2 text-gray-700 font-semibold">Upload Image</p>
         <div className="flex gap-4">
-          {[setImage1, setImage2, setImage3, setImage4].map((setImage, index) => (
-            <label key={index} htmlFor={`image${index + 1}`} className="cursor-pointer">
-              <img className="w-24 h-24 object-cover border rounded-md shadow-sm" src={!eval(`image${index + 1}`) ? assets.upload_area : URL.createObjectURL(eval(`image${index + 1}`))} alt="Upload" />
-              <input onChange={(e) => setImage(e.target.files[0])} type="file" id={`image${index + 1}`} hidden />
-            </label>
+          {images.map((file, index) => (
+            <ImageUploadSlot
+              key={index}
+              index={index}
+              file={file}
+              showCaption={false}
+              onFileChange={(selectedFile) => {
+                setImages((currentImages) => currentImages.map((currentFile, currentIndex) => (
+                  currentIndex === index ? selectedFile : currentFile
+                )));
+              }}
+              onRemove={() => {
+                setImages((currentImages) => currentImages.map((currentFile, currentIndex) => (
+                  currentIndex === index ? null : currentFile
+                )));
+              }}
+            />
           ))}
         </div>
       </div>
