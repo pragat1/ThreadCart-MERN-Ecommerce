@@ -149,6 +149,10 @@ const verifyStripe = async (req, res) => {
 
 const placeOrderRazorpay = async (req, res) => {
   try {
+    if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+      return res.status(503).json({ success: false, message: "Razorpay is not configured" });
+    }
+
     const { userId, items, amount, address } = req.body;
 
     const orderData = {
@@ -176,7 +180,7 @@ const placeOrderRazorpay = async (req, res) => {
         return res.json({ success: false, message: error })
 
       }
-      res.json({ success: true, order })
+      res.json({ success: true, order, key_id: process.env.RAZORPAY_KEY_ID })
 
     })
 

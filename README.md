@@ -141,7 +141,6 @@ PORT=4000
 
 ```dotenv
 VITE_BACKEND_URL=http://localhost:4000
-VITE_RAZORPAY_KEY_ID=rzp_test_your_key_id
 ```
 
 ### `admin/.env`
@@ -150,7 +149,7 @@ VITE_RAZORPAY_KEY_ID=rzp_test_your_key_id
 VITE_BACKEND_URL=http://localhost:4000
 ```
 
-For Razorpay testing, use a test key ID in the frontend and the matching test key ID/secret in the backend. Vite variables are included in the client build; never put a private key or secret in a `VITE_` variable.
+Configure Razorpay with a matching key ID and secret in the backend environment. The backend returns only the public key ID alongside the created payment order; the secret stays on the server.
 
 ## API overview
 
@@ -181,6 +180,7 @@ All paths below are relative to the backend origin, typically `http://localhost:
 - The customer app and admin app have separate Vercel SPA rewrite configuration in their respective `vercel.json` files.
 - The backend contains a Vercel configuration and can also run as a Node service. Set its environment variables in the hosting provider rather than committing them.
 - Set each frontend's `VITE_BACKEND_URL` to the deployed API origin. The backend CORS allow-list in `backend/server.js` must include the deployed frontend origins.
+- Configure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in the backend host using matching credentials (test mode for test payments). The frontend receives the public key ID from the authenticated backend order response; no Razorpay key variable is needed in Vercel's frontend project.
 - The existing demo link above is the URL recorded in the original README; confirm it is still active before sharing.
 
 ## Scripts and checks

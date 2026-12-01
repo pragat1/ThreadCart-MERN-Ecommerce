@@ -42,9 +42,14 @@ setFormData((prevData) => ({
 }));
 };
 
-const initPay = (order) => {
+const initPay = (order, keyId) => {
+if (!keyId) {
+toast.error('Online payment is not configured. Please try again later.');
+return;
+}
+
 const options = {
-key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+key: keyId,
 amount: order.amount,
 currency: order.currency,
 name: 'ThreadCart',
@@ -141,7 +146,7 @@ try {
       );
 
       if (responseRazorpay.data.success && responseRazorpay.data.order) {
-        initPay(responseRazorpay.data.order);
+        initPay(responseRazorpay.data.order, responseRazorpay.data.key_id);
       } else {
         toast.error(responseRazorpay.data.message || 'Unable to start Razorpay checkout');
       }
